@@ -38,9 +38,9 @@ header{background:var(--blue);color:#fff;padding:8px 14px;display:flex;align-ite
 header h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;color:var(--sun)}
 header h1 small{display:block;font-size:15px;color:#cfe2ff;font-weight:500}
 #nav{display:flex;gap:8px;flex:1;flex-wrap:wrap;align-items:center}
-#nav button,#langB{background:#2b62a6;border-color:#3d76bd;color:#fff;border-radius:14px}
+#nav button,#langB,#fsB{background:#2b62a6;border-color:#3d76bd;color:#fff;border-radius:14px}
 #nav button.on{background:var(--sun);color:#10223b;border-color:var(--sun)}
-#nav{min-width:0}#nav>button,#langB,#profB{flex:none}#curLv{min-width:0}
+#nav{min-width:0}#nav>button,#langB,#fsB,#profB{flex:none}#fsB{font-size:20px;padding:0 10px}#curLv{min-width:0}
 #nav #nextB.locked{opacity:.7}
 #nav #nextB.go{background:var(--sun);color:#10223b;border-color:#fff;animation:glow 1.2s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 0 6px rgba(255,201,60,.45)}}
@@ -56,7 +56,7 @@ header h1 small{display:block;font-size:15px;color:#cfe2ff;font-weight:500}
     <button id="freeB" data-t="free"></button><button id="mapB" data-t="levels"></button>
     <span id="curLv"></span><button id="nextB" data-t="next"></button>
   </nav>
-  <button id="langB"></button>
+  <button id="fsB" aria-label="Full screen">⛶</button><button id="langB"></button>
   <button id="profB"><span class="av" id="profAv">👷</span><span><span id="profName"></span><span class="ps" id="profStars">★ 0</span></span></button>
 </header>
 
@@ -312,19 +312,31 @@ const S={
  r_tall:['Tall, thin pieces tip over easily. Make them wider, or hold them on both sides.','Les pièces hautes et minces tombent facilement. Élargis-les ou soutiens-les des deux côtés.'],
  r_heavy:['The weight on top was too heavy and pushed it over. Use more or stronger pieces.','Le poids sur le dessus était trop lourd. Utilise plus de pièces ou des pièces plus solides.'],
  r_wobbly:['It wobbled and slid off. Make the bottom wider and flatter.','Ça a bougé et glissé. Fais une base plus large et plus plate.'],
- langName:['FR','EN'],lockedNext:['Finish this level first to unlock the next one!','Réussis ce niveau d’abord pour débloquer le suivant !'],doneNext:['Done! Press the yellow “Next ▸” button at the top to keep going.','Réussi ! Appuie sur le bouton jaune « Suivant ▸ » en haut pour continuer.'],doneLast:['Done! Choose another level in “Levels”.','Réussi ! Choisis un autre niveau dans « Niveaux ».'],handles:['Pull the white dots to stretch the piece. Pull the yellow dot to turn it.','Tire les points blancs pour étirer la pièce. Tire le point jaune pour la tourner.'],groups:[['Build','Moving','Heavy & special'],['Construire','En mouvement','Lourd et spécial']]
+ langName:['FR','EN'],fsNo:['Full screen is not allowed here. Open the game’s own web address to use it.','Le plein écran n’est pas permis ici. Ouvre l’adresse du jeu pour l’utiliser.'],hello:['Hello, little architect!','Salut, petit architecte !'],noVoice:['This browser has no voice. Sounds still work.','Ce navigateur n’a pas de voix. Les petits sons marchent quand même.'],lockedNext:['Finish this level first to unlock the next one!','Réussis ce niveau d’abord pour débloquer le suivant !'],doneNext:['Done! Press the yellow “Next ▸” button at the top to keep going.','Réussi ! Appuie sur le bouton jaune « Suivant ▸ » en haut pour continuer.'],doneLast:['Done! Choose another level in “Levels”.','Réussi ! Choisis un autre niveau dans « Niveaux ».'],handles:['Pull the white dots to stretch the piece, the yellow dot to turn it. The red ✕ removes it.','Tire les points blancs pour étirer la pièce, le point jaune pour la tourner. Le ✕ rouge l’enlève.'],groups:[['Build','Moving','Heavy & special'],['Construire','En mouvement','Lourd et spécial']]
 };
 const tx=a=>Array.isArray(a)?(lang==='fr'?a[1]:a[0]):a;
 const t=(k,...v)=>{let s=tx(S[k])||k;v.forEach((x,i)=>s=s.split('{'+i+'}').join(x));return s};
 
 /* ---------- voice ---------- */
 let voiceOn=store.voice!==false,muted=false;
+// built-in robot voice (loaded only when the tablet has no working voice)
+let sysBroken=!!store.sysBroken,robotSrc=null,robotLoading=null,speakId=0;
+function loadRobot(){if(window.meSpeak)return Promise.resolve();if(robotLoading)return robotLoading;robotLoading=new Promise((res,rej)=>{const sc2=document.createElement('script');sc2.src='voice.js';sc2.onload=res;sc2.onerror=()=>{robotLoading=null;rej()};document.head.appendChild(sc2)});return robotLoading}
+function speakRobot(txt,id){audioInit();if(!ac)return;loadRobot().then(()=>{if(id!==speakId)return;const buf=meSpeak.speak(txt,{voice:lang==='fr'?'fr':'en/en-us',rawdata:'arraybuffer',pitch:62,speed:lang==='fr'?150:160});if(!buf)return;
+  ac.decodeAudioData(buf,ab=>{if(id!==speakId)return;try{if(robotSrc)robotSrc.stop()}catch(e){}const src=ac.createBufferSource();src.buffer=ab;src.connect(ac.destination);src.start(0);robotSrc=src},()=>{})}).catch(()=>{})}
 function speak(text,force){
-  if(!(voiceOn||force)||!window.speechSynthesis)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/[★☆▶■↶⟳⟲▸✕“”«»]/g,''));
-    u.lang=lang==='fr'?'fr-CA':'en-US';const vs=speechSynthesis.getVoices();
-    const v=vs.find(v=>v.lang.toLowerCase()===(lang==='fr'?'fr-ca':'en-us'))||vs.find(v=>v.lang.toLowerCase().startsWith(lang));if(v)u.voice=v;
-    u.rate=.95;u.pitch=1.1;speechSynthesis.speak(u)}catch(e){}
+  if(!(voiceOn||force))return;
+  const clean=String(text).replace(/[★☆▶■↶⟳⟲▸✕“”«»]/g,'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,'').trim();if(!clean)return;
+  const id=++speakId;try{if(robotSrc)robotSrc.stop()}catch(e){}
+  if(!window.speechSynthesis||sysBroken){speakRobot(clean,id);return}
+  try{const ss=speechSynthesis;const u=new SpeechSynthesisUtterance(clean);
+    u.lang=lang==='fr'?'fr-CA':'en-US';const vs=ss.getVoices(),nl=v=>v.lang.toLowerCase().replace('_','-');
+    const v=vs.find(v=>nl(v)===(lang==='fr'?'fr-ca':'en-us'))||vs.find(v=>nl(v).startsWith(lang));if(v)u.voice=v;
+    u.rate=.95;u.pitch=1.1;window._utt=u;let started=false;u.onstart=()=>{started=true};
+    // if the tablet's voice never starts, switch to the built-in voice and remember it
+    setTimeout(()=>{if(!started&&id===speakId&&!sysBroken){sysBroken=true;store.sysBroken=true;saveStore();try{ss.cancel()}catch(e){}speakRobot(clean,id)}},1600);
+    if(ss.speaking||ss.pending){ss.cancel();setTimeout(()=>{try{ss.resume();ss.speak(u)}catch(e){}},120)}else{ss.resume();ss.speak(u)}
+  }catch(e){sysBroken=true;speakRobot(clean,id)}
 }
 
 /* ---------- state ---------- */
@@ -823,8 +835,15 @@ function nextTrophy(){const q=trQ.shift();if(!q){trBusy=false;return}trBusy=true
 
 /* ---------- sound & toast ---------- */
 let ac=null;
-function audioInit(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
-function beep(f=520,d=.08,type='sine',v=.07){if(!ac||muted)return;try{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function audioInit(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')try{ac.resume()}catch(e){}}
+// touch screens only allow sound after a full tap (finger lifted): unlock audio and voice then
+let unlocked1=false;
+function unlockSound(){audioInit();if(unlocked1)return;unlocked1=true;
+  try{if(ac){const b=ac.createBuffer(1,1,22050),src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.start(0)}}catch(e){}
+  if(voiceOn)speak(t('hello'));else if(window.speechSynthesis)try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
+  if(sysBroken||!window.speechSynthesis)loadRobot().catch(()=>{})}
+['touchend','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSound,true));
+function beep(f=520,d=.08,type='sine',v=.07){if(!ac||muted)return;if(ac.state==='suspended')try{ac.resume()}catch(e){}try{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 const pop=()=>beep(640+Math.random()*120,.07,'triangle');
 let toastT=0;function toast(m,quiet){const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3400);if(!quiet)speak(m)}
 function setHint(m){$('hintT').textContent=m}
@@ -845,13 +864,13 @@ function lbounds(b){if(b.circleRadius){const r=b.circleRadius;return[-r,-r,r,r]}
 function lift(b){const dy=b.bounds.max.y-GY;if(dy>0)Body.setPosition(b,{x:b.position.x,y:b.position.y-dy})}
 function handles(){
   if(playing||tool!=='move'||placeKind||placeSticker)return[];
-  if(selSt){const r=selSt.s/2;return[{k:'st',p:{x:selSt.x+r+12,y:selSt.y+r+12}}]}
+  if(selSt){const r=selSt.s/2;return[{k:'st',p:{x:selSt.x+r+12,y:selSt.y+r+12}},{k:'del',p:{x:selSt.x-r-12,y:selSt.y-r-12}}]}
   if(!sel||!userPart(sel))return[];
   const[x0,y0,x1,y1]=lbounds(sel),mx=(x0+x1)/2,my=(y0+y1)/2,P=l=>toWorld(sel,l),k=sel.plugin.kind;
-  const rot={k:'rot',p:P({x:mx,y:y0-70}),base:P({x:mx,y:y0-18})};
-  if(ROUND.includes(k))return[{k:'r',p:P({x:x1+18,y:0})}];
-  if(k==='dome')return[{k:'r',p:P({x:x1+18,y:my})},rot];
-  return[{k:'w',p:P({x:x1+18,y:my})},{k:'h',p:P({x:mx,y:y0-18})},{k:'wh',p:P({x:x1+18,y:y1+18})},rot];
+  const rot={k:'rot',p:P({x:mx,y:y0-70}),base:P({x:mx,y:y0-18})},del={k:'del',p:P({x:x0-18,y:y0-18})};
+  if(ROUND.includes(k))return[{k:'r',p:P({x:x1+18,y:0})},{k:'del',p:P({x:-(x1+18)*.71,y:-(x1+18)*.71})}];
+  if(k==='dome')return[{k:'r',p:P({x:x1+18,y:my})},rot,del];
+  return[{k:'w',p:P({x:x1+18,y:my})},{k:'h',p:P({x:mx,y:y0-18})},{k:'wh',p:P({x:x1+18,y:y1+18})},rot,del];
 }
 function handleAt(pt){const inside=sel&&Query.point([sel],pt).length;let best=null,bd=inside?16:34;handles().forEach(h=>{const d=Math.hypot(h.p.x-pt.x,h.p.y-pt.y);if(d<bd){bd=d;best=h}});return best}
 function handleDrag(pt){
@@ -872,6 +891,7 @@ function handleDrag(pt){
 }
 function drawHandles(){handles().forEach(h=>{
   if(h.k==='rot'){ctx.strokeStyle='#ffc93c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(h.base.x,h.base.y);ctx.lineTo(h.p.x,h.p.y);ctx.stroke()}
+  if(h.k==='del'){ctx.fillStyle='#e63946';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.p.x,h.p.y,21,0,7);ctx.fill();ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(h.p.x-8,h.p.y-8);ctx.lineTo(h.p.x+8,h.p.y+8);ctx.moveTo(h.p.x+8,h.p.y-8);ctx.lineTo(h.p.x-8,h.p.y+8);ctx.stroke();ctx.lineCap='butt';return}
   ctx.fillStyle=h.k==='rot'?'#ffc93c':'#fff';ctx.strokeStyle='#1d4e89';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.p.x,h.p.y,21,0,7);ctx.fill();ctx.stroke();
   ctx.fillStyle='#1d4e89';ctx.font='800 24px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(h.k==='rot'?'⟳':h.k==='w'?'↔':h.k==='h'?'↕':'⤡',h.p.x,h.p.y+1)})}
 let handleTipped=false;
@@ -886,7 +906,8 @@ cv.addEventListener('pointerdown',e=>{
   if(placeKind){pushUndo();const sp=snapPt(pt);const b=createPart(placeKind,sp.x,sp.y,0,0,{});const dy=b.bounds.max.y-GY;if(dy>0)Body.setPosition(b,{x:b.position.x,y:b.position.y-dy});sel=b;selSt=null;pop();stat('placed');if(placeKind==='balloon')stat('balloons');updatePanel();return}
   if(placeSticker){pushUndo();const st={e:placeSticker,x:pt.x,y:pt.y,s:52};stickers.push(st);selSt=st;sel=null;pop();stat('stickers');updatePanel();return}
   if(tool==='move'){
-    const hd=handleAt(pt);if(hd){pushUndo();drag={h:hd};return}
+    const hd=handleAt(pt);if(hd&&hd.k==='del'){pushUndo();if(selSt){stickers=stickers.filter(x=>x!==selSt);selSt=null}else{removePart(sel)}beep(300,.12,'triangle');updatePanel();return}
+    if(hd){pushUndo();drag={h:hd};return}
     const st=stickerAt(pt);if(st){selSt=st;sel=null;drag={st,off:{x:pt.x-st.x,y:pt.y-st.y},pushed:false};updatePanel();return}
     const b=bodyAt(pt,b=>!b.plugin.scenery);sel=b;selSt=null;
     if(b&&movable(b))drag={b,off:Vector.sub(pt,b.position),pushed:false};updatePanel();if(b){if(userPart(b)&&!handleTipped){handleTipped=true;toast(t('handles'))}else speak(pname(b.plugin.kind))}return}
@@ -1065,7 +1086,7 @@ $('undo').onclick=undo;
 $('reset').onclick=()=>{if(playing)stopPlay();pushUndo();clearAll();L().setup&&L().setup();if(L().steps){tut.step=0;showStep(true)}updatePanel();toast(t('fresh'))};
 function refreshToggles(){$('snapB').textContent=snap?t('gridOn'):t('gridOff');$('snapB').classList.toggle('on',snap);$('voiceB').textContent=voiceOn?t('voiceOn'):t('voiceOff');$('voiceB').classList.toggle('on',voiceOn);$('play').textContent=playing?t('back'):t('test')}
 $('snapB').onclick=()=>{snap=!snap;refreshToggles();updatePanel()};
-$('voiceB').onclick=()=>{voiceOn=!voiceOn;store.voice=voiceOn;saveStore();refreshToggles();if(voiceOn)speak(t('voiceOn'));else try{speechSynthesis.cancel()}catch(e){}};
+$('voiceB').onclick=()=>{voiceOn=!voiceOn;store.voice=voiceOn;saveStore();refreshToggles();if(voiceOn)speak(t('voiceOn'));else{speakId++;try{speechSynthesis.cancel()}catch(e){}try{if(robotSrc)robotSrc.stop()}catch(e){}}};
 $('hintSay').onclick=()=>speak($('gText').textContent+'. '+$('hintT').textContent,true);
 $('snd').onclick=()=>{muted=!muted;$('snd').textContent=muted?'🔇':'🔊'};
 $('whyX').onclick=hideWhy;
@@ -1141,6 +1162,20 @@ $('avs').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.avata
 $('pName').oninput=e=>{store.name=e.target.value.trim();saveStore();updateHeader()};
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')}));
 
+/* fit to the screen height, full screen */
+function fitLayout(){
+  const hh=document.querySelector('header').offsetHeight,bh=$('bar').offsetHeight,hi=$('hint').offsetHeight;
+  const pad=window.innerWidth<=1150?26:44,avail=window.innerHeight-hh-bh-hi-pad;
+  const w=$('wrap');w.style.maxWidth=Math.max(320,Math.floor(avail*12/7))+'px';w.style.width='100%';w.style.margin='0 auto';
+  $('parts').style.maxHeight=$('side').style.maxHeight=(window.innerHeight-hh-14)+'px';
+}
+window.addEventListener('resize',fitLayout);document.addEventListener('fullscreenchange',()=>{setTimeout(fitLayout,150);$('fsB').textContent=document.fullscreenElement?'✕':'⛶'});
+$('fsB').onclick=()=>{const d=document,e=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
+  const rq=e.requestFullscreen||e.webkitRequestFullscreen;if(!rq){toast(t('fsNo'));return}
+  try{const pr=rq.call(e,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>toast(t('fsNo')))}catch(err){toast(t('fsNo'))}
+  try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(err){}};
+
 /* language */
 function applyLang(){
   document.documentElement.lang=lang;
@@ -1153,7 +1188,7 @@ $('langB').onclick=()=>{lang=lang==='fr'?'en':'fr';store.lang=lang;saveStore();a
 if(window.speechSynthesis)try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 
 level='free';bg=store.bg||'day';if(store.states.free)des(store.states.free);
-applyLang();refreshRopeBtns();checkTrophies();requestAnimationFrame(loop);
+applyLang();refreshRopeBtns();fitLayout();setTimeout(fitLayout,300);checkTrophies();requestAnimationFrame(loop);
 }
 }
 </script>
