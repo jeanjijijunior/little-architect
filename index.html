@@ -875,7 +875,7 @@ function unlockSound(){audioInit();if(unlocked1)return;unlocked1=true;
 ['touchend','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockSound,true));
 function beep(f=520,d=.08,type='sine',v=.07){if(!ac||muted)return;if(ac.state==='suspended')try{ac.resume()}catch(e){}try{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 const pop=()=>beep(640+Math.random()*120,.07,'triangle');
-let toastT=0;function toast(m,quiet){const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3400);if(!quiet)speak(m)}
+let toastT=0,canvasTouch=false;function toast(m,quiet){if(canvasTouch)quiet=true;const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3400);if(!quiet)speak(m)}
 function setHint(m){$('hintT').textContent=m}
 
 function showDone(){const nx=nextOf(L());$('gStep').textContent='✓ ';$('gText').textContent=nx?t('doneNext'):t('doneLast');setHint(nx?t('doneNext'):t('doneLast'))}
@@ -930,7 +930,8 @@ let handleTipped=false;
 let sc=1;
 function wp(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function endFor(pt){const hit=bodyAt(pt,b=>!b.plugin.scenery);return{hit,end:hit?{body:hit,l:toLocal(hit,pt)}:{pt:{x:pt.x,y:pt.y}}}}
-cv.addEventListener('pointerdown',e=>{
+cv.addEventListener('pointerdown',e=>{canvasTouch=true;try{onCanvasDown(e)}finally{canvasTouch=false}});
+function onCanvasDown(e){
   audioInit();const pt=wp(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(playing){const b=bodyAt(pt,b=>!b.isStatic);if(b){grab=Constraint.create({pointA:pt,bodyB:b,pointB:Vector.sub(pt,b.position),stiffness:.15,damping:.1,length:0});Composite.add(world,grab)}return}
   if(placeKind){pushUndo();const sp=snapPt(pt);const b=createPart(placeKind,sp.x,sp.y,0,0,{});const dy=b.bounds.max.y-GY;if(dy>0)Body.setPosition(b,{x:b.position.x,y:b.position.y-dy});sel=b;selSt=null;pop();stat('placed');if(placeKind==='balloon')stat('balloons');
@@ -942,7 +943,7 @@ cv.addEventListener('pointerdown',e=>{
     if(hd){pushUndo();drag={h:hd};return}
     const st=stickerAt(pt);if(st){selSt=st;sel=null;drag={st,off:{x:pt.x-st.x,y:pt.y-st.y},pushed:false};updatePanel();return}
     const b=bodyAt(pt,b=>!b.plugin.scenery);sel=b;selSt=null;
-    if(b&&movable(b))drag={b,off:Vector.sub(pt,b.position),pushed:false};updatePanel();if(b){if(userPart(b)&&!handleTipped){handleTipped=true;toast(t('handles'))}else speak(pname(b.plugin.kind))}return}
+    if(b&&movable(b))drag={b,off:Vector.sub(pt,b.position),pushed:false};updatePanel();if(b&&userPart(b)&&!handleTipped){handleTipped=true;toast(t('handles'))}return}
   if(tool==='paint'){const b=bodyAt(pt);if(b){pushUndo();b.plugin.c=color;b.plugin.p=pattern;pop();stat('painted')}else toast(t('tapPaint'));return}
   if(tool==='nail'){if(L().noNails){toast(t('noNails'));return}const b=bodyAt(pt,userPart);if(b){pushUndo();Body.setStatic(b,!b.isStatic);pop();toast(b.isStatic?t('nailed'):t('unnailed'))}return}
   if(tool==='pin'||tool==='glue'){
@@ -966,7 +967,7 @@ cv.addEventListener('pointerdown',e=>{
     const bi=bands.findIndex(r=>distLine(bandPts(r),pt)<10);if(bi>=0){pushUndo();bands.splice(bi,1);pop();return}
     const st=stickerAt(pt);if(st){pushUndo();stickers=stickers.filter(s=>s!==st);pop();return}
     const b=bodyAt(pt,userPart);if(b){pushUndo();removePart(b);pop();updatePanel()}return}
-});
+}
 cv.addEventListener('pointermove',e=>{
   const pt=wp(e);hover=pt;if(grab){grab.pointA=pt;return}
   if(!drag)return;if(drag.h){handleDrag(pt);return}
