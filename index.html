@@ -565,8 +565,8 @@ function carCheck(gx,top){const c=tag('car');if(!c)return false;if(c.position.y>
 function addBasket(){scen(1010,632,140,16,{c:'#c0784a',p:'wood'});scen(946,590,12,84,{c:'#c0784a',p:'wood'});scen(1074,590,12,84,{c:'#c0784a',p:'wood'})}
 function inBasket(){const b=tag('ball');if(!b)return false;const p=b.position;return hold(p.x>952&&p.x<1068&&p.y>560&&p.y<630,.5)}
 function towerH(){let top=GY;parts.forEach(b=>{if(userPart(b)&&!b.isStatic)top=Math.min(top,b.bounds.min.y)});return GY-top}
-const towerMeter=()=>t('heightM',Math.max(0,Math.round(towerH())),GY-L().line);
-const towerCheck=tm=>hold(towerH()>=GY-L().line&&tm>1,2);
+const towerMeter=()=>t('heightM',Math.min(GY-L().line,Math.max(0,Math.round(towerH()+(towerH()>=GY-L().line-8?8:0)))),GY-L().line);
+const towerCheck=tm=>hold(towerH()>=GY-L().line-8&&tm>1,2);
 function towerFront(){const y=L().line;ctx.save();ctx.setLineDash([14,8]);ctx.strokeStyle='#ffc93c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();ctx.restore();star(1150,y,22)}
 function pulley(x,y,r){const p=createPart('wheel',x,y,r*2,0,{locked:true,tag:'pulley',c:'#ffc93c'});pins.push({a:p,la:{x:0,y:0},b:null})}
 const cliffs=(a,b,top)=>{scen(a/2,(top+GY+20)/2+10,a,GY-top+40,{c:'#8d6e63'});scen((b+W)/2,(top+GY+20)/2+10,W-b,GY-top+40,{c:'#8d6e63'})};
