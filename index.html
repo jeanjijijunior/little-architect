@@ -99,10 +99,15 @@ main{display:grid;grid-template-columns:168px minmax(0,1fr) 290px;gap:12px;paddi
 #meter{background:var(--blue)!important;color:#fff!important;font-weight:700}
 #toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#10223b;color:#fff;padding:8px 16px;border-radius:14px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90%}
 #toast.show{opacity:1}
-#troph{position:absolute;right:10px;bottom:10px;display:flex;gap:10px;align-items:center;background:#fff;color:#10223b;border:3px solid var(--sun);border-radius:16px;padding:6px 12px;transform:translateY(150%);transition:transform .4s;pointer-events:none}
+#troph{position:absolute;right:10px;top:58px;display:flex;gap:10px;align-items:center;background:#fff;color:#10223b;border:3px solid var(--sun);border-radius:16px;padding:6px 12px;transform:translateX(130%);transition:transform .4s;pointer-events:none}
 #troph.show{transform:none}
 #troph .m{width:42px;height:42px;border-radius:50%;background:var(--sun);display:grid;place-items:center;font-size:22px}
 #troph small{display:block;color:#b35c00;font-weight:700}
+#pad{position:absolute;right:10px;bottom:10px;display:none;grid-template-areas:'. u .' 'l . r' '. d .';grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:2px}
+#pad.show{display:grid}
+#pad button{min-height:0;padding:0;font-size:22px;border-radius:14px;background:rgba(255,255,255,.92);color:#1d4e89;border:3px solid #1d4e89;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button:active{background:var(--sun)}
+@media (max-width:1150px){#pad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}}
 #why{position:absolute;right:8px;top:58px;max-width:min(430px,48%);background:#fff;color:#10223b;border:3px solid var(--red);border-radius:16px;padding:8px 12px;display:none;font-size:15px;line-height:1.3}
 #why.show{display:block}
 #why h4{margin:0 0 4px;font-size:18px;color:#c0392b;display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -137,6 +142,7 @@ main{display:grid;grid-template-columns:168px minmax(0,1fr) 290px;gap:12px;paddi
     <canvas id="cv" aria-label="Building area"></canvas>
     <div id="goal"><div><b id="gName"></b><span class="step" id="gStep"></span><span id="gText"></span></div><div id="meter"></div></div>
     <div id="toast"></div>
+    <div id="pad" aria-label="Move"><button data-d="0,-1" style="grid-area:u">▲</button><button data-d="-1,0" style="grid-area:l">◀</button><button data-d="1,0" style="grid-area:r">▶</button><button data-d="0,1" style="grid-area:d">▼</button></div>
     <div id="why"><h4><span id="whyT"></span><button id="whyX" aria-label="Close">✕</button></h4><div id="whyN"></div><ol id="whyL"></ol></div>
     <div id="troph"><div class="m" id="trI">🏆</div><div><small data-t="trophyUnl"></small><b id="trN"></b></div></div>
     <div id="win"><div class="card"><div id="winStars">★★★</div><h2 id="winTitle" data-t="winTitle"></h2><p id="winMsg"></p><div class="row"><button id="winNext" class="on" data-t="next"></button><button id="winStay" data-t="keep"></button><button id="winMap" data-t="levels"></button></div></div></div>
@@ -223,6 +229,7 @@ main{display:grid;grid-template-columns:168px minmax(0,1fr) 290px;gap:12px;paddi
 #prof .head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--blue);color:#fff;border-radius:18px;padding:12px}
 #prof .big{font-size:60px;line-height:1;width:86px;height:86px;border-radius:50%;background:var(--sun);display:grid;place-items:center}
 #prof .head input{background:#fff;color:#10223b;border-color:var(--sun);font-size:21px;font-weight:700}
+#pPlayers button{min-height:48px}#pPlayers button.on{background:var(--sun);color:#10223b;border-color:#e0a800}#pPlayers .av{font-size:22px;margin-right:4px}
 #avs{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 #avs button{font-size:22px;min-height:40px;padding:0 6px;background:#2b62a6;border-color:#3d76bd}
 #avs button.on{background:var(--sun)}
@@ -238,6 +245,7 @@ main{display:grid;grid-template-columns:168px minmax(0,1fr) 290px;gap:12px;paddi
 </style>
 <div id="prof" class="modal" role="dialog" aria-modal="true"><div class="card">
   <div class="top"><h2 data-t="profTitle"></h2><button id="profClose" data-t="close"></button></div>
+  <div class="row" id="pPlayers" style="margin-bottom:10px;align-items:center"></div>
   <div class="head"><div class="big" id="pAv">👷</div><div><input type="text" id="pName" maxlength="24"><div id="avs"></div></div></div>
   <div class="row" id="pVoice" style="margin-top:10px;align-items:center"></div>
   <div class="stats" id="pStats"></div>
@@ -268,8 +276,14 @@ Composite.add(world,[Bodies.rectangle(W/2,GY+80,W+600,160,{isStatic:true,frictio
 
 /* ---------- store ---------- */
 let store={states:{},stars:{},bg:'day',all:false,name:'',avatar:'👷',trophies:{},stats:{},voice:true,lang:''};
-try{const s=JSON.parse(localStorage.getItem('littleArchitect.v3'));if(s)store=Object.assign(store,s)}catch(e){}
-const saveStore=()=>{try{localStorage.setItem('littleArchitect.v3',JSON.stringify(store))}catch(e){}};
+// several players on the same tablet: each one has their own progress
+let players={list:[],cur:''};try{players=JSON.parse(localStorage.getItem('littleArchitect.players'))||players}catch(e){}
+if(!players.list||!players.list.length){players={list:['p1'],cur:'p1'};try{const o=localStorage.getItem('littleArchitect.v3');if(o)localStorage.setItem('littleArchitect.v3.p1',o);const g=localStorage.getItem('littleArchitect.saves');if(g)localStorage.setItem('littleArchitect.saves.p1',g);localStorage.setItem('littleArchitect.players',JSON.stringify(players))}catch(e){}}
+if(!players.list.includes(players.cur))players.cur=players.list[0];
+const PKEY='littleArchitect.v3.'+players.cur,GKEY='littleArchitect.saves.'+players.cur;
+const savePlayers=()=>{try{localStorage.setItem('littleArchitect.players',JSON.stringify(players))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem(PKEY));if(s)store=Object.assign(store,s)}catch(e){}
+const saveStore=()=>{try{localStorage.setItem(PKEY,JSON.stringify(store))}catch(e){}};
 let lang=store.lang||((navigator.language||'').toLowerCase().startsWith('fr')?'fr':'en');
 
 /* ---------- words (English, French) ---------- */
@@ -288,7 +302,7 @@ const S={
  profTitle:['My architect profile','Mon profil d’architecte'],yourName:['Your name','Ton nom'],architect:['Architect','Architecte'],sStars:['Stars','Étoiles'],sLevels:['Levels done','Niveaux réussis'],sTroph:['Trophies','Trophées'],sPieces:['Pieces placed','Pièces posées'],trophiesH:['Trophies','Trophées'],
  lesson:['Lesson {0}','Leçon {0}'],level:['Level {0}','Niveau {0}'],step:['Step {0} of {1}: ','Étape {0} sur {1} : '],
  playHint:['Watch what happens! You can grab and pull pieces. Press “Stop test” to fix things.','Regarde ce qui se passe ! Tu peux attraper et tirer les pièces. Appuie sur « Arrêter le test » pour réparer.'],
- letsTest:['Let’s test it!','On teste !'],placeHint:['Tap the building area to place: {0}. Tap again to place more. Pick a tool to stop.','Touche la zone de construction pour poser : {0}. Touche encore pour en poser d’autres. Choisis un outil pour arrêter.'],
+ letsTest:['Let’s test it!','On teste !'],placeHint:['Tap the building area to place: {0}. You can slide your finger to move it.','Touche la zone de construction pour poser : {0}. Tu peux glisser ton doigt pour la déplacer.'],
  stickHint:['Tap to place the sticker.','Touche pour poser l’autocollant.'],
  tapPaint:['Tap a piece to paint it.','Touche une pièce pour la peindre.'],noNails:['No nails in this level: build it strong instead!','Pas de clous dans ce niveau : construis solide !'],
  nailed:['Nailed! This piece will stay put.','Cloué ! Cette pièce ne bougera plus.'],unnailed:['Nail removed.','Clou enlevé.'],
@@ -313,7 +327,7 @@ const S={
  r_tall:['Tall, thin pieces tip over easily. Make them wider, or hold them on both sides.','Les pièces hautes et minces tombent facilement. Élargis-les ou soutiens-les des deux côtés.'],
  r_heavy:['The weight on top was too heavy and pushed it over. Use more or stronger pieces.','Le poids sur le dessus était trop lourd. Utilise plus de pièces ou des pièces plus solides.'],
  r_wobbly:['It wobbled and slid off. Make the bottom wider and flatter.','Ça a bougé et glissé. Fais une base plus large et plus plate.'],
- langName:['FR','EN'],fsNo:['Full screen is not allowed here. Open the game’s own web address to use it.','Le plein écran n’est pas permis ici. Ouvre l’adresse du jeu pour l’utiliser.'],hello:['Hello, little architect!','Salut, petit architecte !'],noVoice:['This browser has no voice. Sounds still work.','Ce navigateur n’a pas de voix. Les petits sons marchent quand même.'],lockedNext:['Finish this level first to unlock the next one!','Réussis ce niveau d’abord pour débloquer le suivant !'],doneNext:['Done! Press the yellow “Next ▸” button at the top to keep going.','Réussi ! Appuie sur le bouton jaune « Suivant ▸ » en haut pour continuer.'],doneLast:['Done! Choose another level in “Levels”.','Réussi ! Choisis un autre niveau dans « Niveaux ».'],handles:['Pull the white dots to stretch the piece, the yellow dot to turn it. The red ✕ removes it.','Tire les points blancs pour étirer la pièce, le point jaune pour la tourner. Le ✕ rouge l’enlève.'],groups:[['Build','Moving','Heavy & special'],['Construire','En mouvement','Lourd et spécial']]
+ langName:['FR','EN'],playersH:['Who is playing?','Qui joue ?'],newPlayer:['+ New player','+ Nouveau joueur'],delPlayer:['Delete this player','Supprimer ce joueur'],sure:['Tap again to delete','Touche encore pour supprimer'],fsNo:['Full screen is not allowed here. Open the game’s own web address to use it.','Le plein écran n’est pas permis ici. Ouvre l’adresse du jeu pour l’utiliser.'],hello:['Hello, little architect!','Salut, petit architecte !'],noVoice:['This browser has no voice. Sounds still work.','Ce navigateur n’a pas de voix. Les petits sons marchent quand même.'],lockedNext:['Finish this level first to unlock the next one!','Réussis ce niveau d’abord pour débloquer le suivant !'],doneNext:['Done! Press the yellow “Next ▸” button at the top to keep going.','Réussi ! Appuie sur le bouton jaune « Suivant ▸ » en haut pour continuer.'],doneLast:['Done! Choose another level in “Levels”.','Réussi ! Choisis un autre niveau dans « Niveaux ».'],handles:['Pull the white dots to stretch the piece, the yellow dot to turn it. The red ✕ removes it.','Tire les points blancs pour étirer la pièce, le point jaune pour la tourner. Le ✕ rouge l’enlève.'],groups:[['Build','Moving','Heavy & special'],['Construire','En mouvement','Lourd et spécial']]
 };
 const tx=a=>Array.isArray(a)?(lang==='fr'?a[1]:a[0]):a;
 const t=(k,...v)=>{let s=tx(S[k])||k;v.forEach((x,i)=>s=s.split('{'+i+'}').join(x));return s};
@@ -325,10 +339,25 @@ let sysBroken=!!store.sysBroken,robotSrc=null,robotLoading=null,speakId=0;
 function loadRobot(){if(window.meSpeak)return Promise.resolve();if(robotLoading)return robotLoading;robotLoading=new Promise((res,rej)=>{const sc2=document.createElement('script');sc2.src='voice.js';sc2.onload=res;sc2.onerror=()=>{robotLoading=null;rej()};document.head.appendChild(sc2)});return robotLoading}
 function speakRobot(txt,id){audioInit();if(!ac)return;loadRobot().then(()=>{if(id!==speakId)return;const RV={f2:{variant:'f2',pitch:45,speed:135,wordgap:1},f4:{variant:'f4',pitch:40,speed:135,wordgap:1},m3:{variant:'m3',pitch:45,speed:140,wordgap:1}}[store.robotV]||{variant:'f2',pitch:45,speed:135};const buf=meSpeak.speak(txt,Object.assign({voice:lang==='fr'?'fr':'en/en-us',rawdata:'arraybuffer'},RV));if(!buf)return;
   ac.decodeAudioData(buf,ab=>{if(id!==speakId)return;try{if(robotSrc)robotSrc.stop()}catch(e){}const src=ac.createBufferSource();src.buffer=ab;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3800;src.connect(lp);lp.connect(ac.destination);src.start(0);robotSrc=src},()=>{})}).catch(()=>{})}
+// pre-recorded natural voice: one audio file per sentence, named by a hash of the sentence
+function cleanSpeech(x){return String(x).replace(/[★☆▶■↶⟳⟲▸✕“”«»↔↕⤡]/g,'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,'').replace(/\s+/g,' ').replace(/([!?])\s*\./g,'$1').trim()}
+const splitS=x=>cleanSpeech(x).split(/(?<=[.!?…])\s+/).map(q=>q.trim()).filter(q=>/[A-Za-zÀ-ÿ0-9]/.test(q));
+function h32(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(16)}
+let clipIdx=null;const clipBuf=new Map();
+try{fetch('audio/index.json').then(r=>r.ok?r.json():null).then(j=>{if(j)clipIdx={en:new Set(j.en),fr:new Set(j.fr)}}).catch(()=>{})}catch(e){}
+function getClip(h){const key=lang+'/'+h;if(clipBuf.has(key))return clipBuf.get(key);
+  const pr=fetch('audio/'+key+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>ac.decodeAudioData(b,res,rej)));clipBuf.set(key,pr);pr.catch(()=>clipBuf.delete(key));return pr}
+function speakClips(sents,id){
+  if(!clipIdx||!ac)return false;const hs=sents.map(h32).filter(h=>clipIdx[lang].has(h));if(!hs.length)return false;
+  (async()=>{for(const h of hs){if(id!==speakId)return;let ab;try{ab=await getClip(h)}catch(e){continue}if(id!==speakId)return;
+    await new Promise(res=>{try{if(robotSrc)robotSrc.stop()}catch(e){}const src=ac.createBufferSource();src.buffer=ab;src.connect(ac.destination);src.onended=res;src.start(0);robotSrc=src})}})();
+  return true}
 function speak(text,force){
   if(!(voiceOn||force))return;
-  const clean=String(text).replace(/[★☆▶■↶⟳⟲▸✕“”«»]/g,'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,'').trim();if(!clean)return;
+  const clean=cleanSpeech(text);if(!clean)return;
   const id=++speakId;try{if(robotSrc)robotSrc.stop()}catch(e){}
+  try{if(window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(e){}
+  audioInit();if(speakClips(splitS(text),id))return;
   if(!window.speechSynthesis||sysBroken){if(store.robotV)speakRobot(clean,id);return}
   try{const ss=speechSynthesis;const u=new SpeechSynthesisUtterance(clean);
     u.lang=lang==='fr'?'fr-CA':'en-US';const vs=ss.getVoices(),nl=v=>v.lang.toLowerCase().replace('_','-');
@@ -550,7 +579,7 @@ const LEVELS=[
   steps:[
    [['Tap the Block button on the left.','Touche le bouton Bloc à gauche.'],()=>placeKind==='block'||count('block')>0],
    [['Now tap the ground in the building area to put the block there.','Maintenant, touche le sol dans la zone de construction pour poser le bloc.'],()=>count('block')>=1],
-   [['Great! Put two more blocks on top of the first one to make a tower.','Super ! Pose deux autres blocs par-dessus le premier pour faire une tour.'],()=>count('block')>=3],
+   [['Great! Tap Block again, then tap on top of your block. Do it twice to make a tower.','Super ! Touche encore Bloc, puis touche au-dessus de ton bloc. Fais-le deux fois pour faire une tour.'],()=>count('block')>=3],
    [['Now press the yellow “Test it!” button. It turns on gravity, like in real life. If your tower stays up, you win!','Maintenant, appuie sur le bouton jaune « Teste-le ! ». Il active la gravité, comme dans la vraie vie. Si ta tour reste debout, tu gagnes !'],()=>playing&&playT>2.5&&towerH()>=150]]},
  {id:'learn2',w:0,tut:1,name:['Move, stretch, paint','Bouger, étirer, peindre'],icon:'🖌️',goal:['Follow Archie’s steps.','Suis les étapes d’Archie.'],
   setup(){createPart('plank',500,632)},
@@ -904,8 +933,10 @@ function endFor(pt){const hit=bodyAt(pt,b=>!b.plugin.scenery);return{hit,end:hit
 cv.addEventListener('pointerdown',e=>{
   audioInit();const pt=wp(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(playing){const b=bodyAt(pt,b=>!b.isStatic);if(b){grab=Constraint.create({pointA:pt,bodyB:b,pointB:Vector.sub(pt,b.position),stiffness:.15,damping:.1,length:0});Composite.add(world,grab)}return}
-  if(placeKind){pushUndo();const sp=snapPt(pt);const b=createPart(placeKind,sp.x,sp.y,0,0,{});const dy=b.bounds.max.y-GY;if(dy>0)Body.setPosition(b,{x:b.position.x,y:b.position.y-dy});sel=b;selSt=null;pop();stat('placed');if(placeKind==='balloon')stat('balloons');updatePanel();return}
-  if(placeSticker){pushUndo();const st={e:placeSticker,x:pt.x,y:pt.y,s:52};stickers.push(st);selSt=st;sel=null;pop();stat('stickers');updatePanel();return}
+  if(placeKind){pushUndo();const sp=snapPt(pt);const b=createPart(placeKind,sp.x,sp.y,0,0,{});const dy=b.bounds.max.y-GY;if(dy>0)Body.setPosition(b,{x:b.position.x,y:b.position.y-dy});sel=b;selSt=null;pop();stat('placed');if(placeKind==='balloon')stat('balloons');
+    // one tap = one piece; then switch to Move so the finger can slide it into place
+    placeKind=null;tool='move';drag={b,off:Vector.sub(pt,b.position),pushed:true};refreshButtons();updatePanel();return}
+  if(placeSticker){pushUndo();const st={e:placeSticker,x:pt.x,y:pt.y,s:52};stickers.push(st);selSt=st;sel=null;pop();stat('stickers');placeSticker=null;tool='move';drag={st,off:{x:0,y:0},pushed:true};refreshButtons();updatePanel();return}
   if(tool==='move'){
     const hd=handleAt(pt);if(hd&&hd.k==='del'){pushUndo();if(selSt){stickers=stickers.filter(x=>x!==selSt);selSt=null}else{removePart(sel)}beep(300,.12,'triangle');updatePanel();return}
     if(hd){pushUndo();drag={h:hd};return}
@@ -1055,7 +1086,7 @@ $('skies').onclick=e=>{const b=e.target.closest('button');if(!b)return;bg=b.data
 function refreshSky(){document.querySelectorAll('#skies button').forEach(b=>b.classList.toggle('on',b.dataset.b===bg))}
 
 function updatePanel(){
-  const box=$('selBox');const q=sel||selSt;box.hidden=!q||playing;if(!q||playing)return;
+  const box=$('selBox');const q=sel||selSt;box.hidden=!q||playing;$('pad').classList.toggle('show',!playing&&!!(selSt||(sel&&movable(sel))));if(!q||playing)return;
   const show=(id,v)=>{$(id).style.display=v?'':'none'};
   if(selSt){$('selName').textContent=t('sticker');$('selNote').textContent='';show('selCtl',1);show('hRow',0);show('aRow',0);$('wLab').textContent=t('size');$('sW').min=20;$('sW').max=160;$('sW').value=selSt.s;['rotL','rotR','nailB'].forEach(id=>show(id,0));return}
   const p=sel.plugin;$('selName').textContent=pname(p.kind);
@@ -1134,22 +1165,33 @@ function goLevelUI(say){makeSamples();lastCov=0;marks=[];hideWhy();$('gName').te
   if(L().steps)showStep(say);else if(say)speak(lvTitle(L())+'. '+tx(L().goal))}
 
 /* gallery */
-let saves=[];try{saves=JSON.parse(localStorage.getItem('littleArchitect.saves'))||[]}catch(e){}
+let saves=[];try{saves=JSON.parse(localStorage.getItem(GKEY))||[]}catch(e){}
 function thumb(){const c=document.createElement('canvas');c.width=360;c.height=210;c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
 function renderGal(){$('galList').innerHTML=saves.length?saves.map((s,i)=>`<figure><img alt="" src="${s.img}"><figcaption></figcaption><div class="row"><button data-o="${i}">${t('open')}</button><button data-d="${i}">${t('del')}</button></div></figure>`).join(''):`<p>${t('galEmpty')}</p>`;
   [...$('galList').querySelectorAll('figcaption')].forEach((f,i)=>f.textContent=saves[i].name)}
 function openGal(){$('galName').value=t('myBuilding',saves.length+1);renderGal();$('gal').classList.add('show')}
 $('saveB').onclick=openGal;$('galB').onclick=openGal;$('galClose').onclick=()=>$('gal').classList.remove('show');
 $('galSave').onclick=()=>{if(playing)stopPlay();saves.unshift({name:$('galName').value.trim()||t('myBuilding',''),img:thumb(),data:ser()});
-  try{localStorage.setItem('littleArchitect.saves',JSON.stringify(saves.slice(0,30)))}catch(e){toast(t('cantSave'))}
+  try{localStorage.setItem(GKEY,JSON.stringify(saves.slice(0,30)))}catch(e){toast(t('cantSave'))}
   renderGal();beep(880,.12,'triangle');stat('saves');$('galName').value=t('myBuilding',saves.length+1)};
 $('galList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.o){const s=saves[+b.dataset.o];if(playing)stopPlay();persist();undoStack=[];des(s.data);goLevelUI();$('gal').classList.remove('show');toast(t('opened',s.name))}
-  if(b.dataset.d){saves.splice(+b.dataset.d,1);try{localStorage.setItem('littleArchitect.saves',JSON.stringify(saves))}catch(e){}renderGal()}};
+  if(b.dataset.d){saves.splice(+b.dataset.d,1);try{localStorage.setItem(GKEY,JSON.stringify(saves))}catch(e){}renderGal()}};
 
 /* profile */
 const AVS=['👷🏾‍♂️','👷','🧒🏾','👦🏾','👧🏾','🧑🏾‍🚀','🦉','🦁','🐯','🐼','🤖','🦖'];
-function openProf(){
+function playerInfo(id){let o={};try{o=JSON.parse(localStorage.getItem('littleArchitect.v3.'+id))||{}}catch(e){}if(id===players.cur)o=store;const st=Object.values(o.stars||{}).reduce((a,b)=>a+(+b||0),0);return{name:o.name||t('architect'),av:o.avatar||'👷',st}}
+let delArmed=false;
+function renderPlayers(){
+  $('pPlayers').innerHTML=`<b style="flex:1 1 100%">${t('playersH')}</b>`+players.list.map(id=>{const i=playerInfo(id);return`<button data-p="${id}" class="${id===players.cur?'on':''}"><span class="av">${i.av}</span><span class="pn"></span> ★${i.st}</button>`}).join('')+`<button id="newP">${t('newPlayer')}</button>`+(players.list.length>1?`<button id="delP" style="border-color:#e63946;color:#e63946">${delArmed?t('sure'):t('delPlayer')}</button>`:'');
+  [...$('pPlayers').querySelectorAll('.pn')].forEach((el,k)=>el.textContent=playerInfo(players.list[k]).name);
+}
+function switchPlayer(id){persist();saveStore();players.cur=id;savePlayers();try{sessionStorage.setItem('la.openProf','1')}catch(e){}location.reload()}
+$('pPlayers').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='newP'){const id='p'+Date.now();players.list.push(id);switchPlayer(id);return}
+  if(b.id==='delP'){if(!delArmed){delArmed=true;renderPlayers();return}const gone=players.cur;try{localStorage.removeItem('littleArchitect.v3.'+gone);localStorage.removeItem('littleArchitect.saves.'+gone)}catch(e){}players.list=players.list.filter(x=>x!==gone);players.cur=players.list[0];savePlayers();try{sessionStorage.setItem('la.openProf','1')}catch(e){}location.reload();return}
+  if(b.dataset.p&&b.dataset.p!==players.cur)switchPlayer(b.dataset.p)};
+function openProf(){delArmed=false;renderPlayers();
   $('pAv').textContent=store.avatar||'👷';$('pName').value=store.name||'';$('pName').placeholder=t('yourName');
   const VO=[['',['Tablet voice only','Voix de la tablette seulement']],['f2',['Soft voice 1','Voix douce 1']],['f4',['Soft voice 2','Voix douce 2']],['m3',['Calm voice','Voix calme']]];
   $('pVoice').innerHTML=`<b style="flex:1 1 100%">${tx(['Archie’s voice (if the tablet has none)','Voix d’Archie (si la tablette n’en a pas)'])}</b>`+VO.map(([k,n])=>`<button data-v="${k}" class="${(store.robotV||'')===k?'on':''}">${tx(n)}</button>`).join('');
@@ -1163,8 +1205,19 @@ function openProf(){
 $('profB').onclick=openProf;
 $('pVoice').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.robotV=b.dataset.v||'';saveStore();openProf();if(store.robotV){voiceOn=true;store.voice=true;refreshToggles();const id=++speakId;speakRobot(t('hello'),id)}else speak(t('hello'))};$('profClose').onclick=()=>$('prof').classList.remove('show');
 $('avs').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.avatar=b.dataset.a;saveStore();openProf();updateHeader()};
-$('pName').oninput=e=>{store.name=e.target.value.trim();saveStore();updateHeader()};
+$('pName').oninput=e=>{store.name=e.target.value.trim();saveStore();updateHeader();renderPlayers()};
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')}));
+
+/* direction arrows: tap = one small step, hold = keep moving */
+function nudge(dx,dy){const st=snap?10:4;
+  if(selSt){selSt.x+=dx*st;selSt.y+=dy*st;return}
+  if(!sel||!movable(sel))return;const below=sel.bounds.max.y-sel.position.y;let ny=sel.position.y+dy*st;if(ny+below>GY)ny=GY-below;
+  moveGroup(sel,{x:dx*st,y:ny-sel.position.y})}
+let padT=0,padI=0;
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const[dx,dy]=b.dataset.d.split(',').map(Number);
+  pushUndo();nudge(dx,dy);beep(560,.03);clearTimeout(padT);clearInterval(padI);padT=setTimeout(()=>{padI=setInterval(()=>nudge(dx,dy),70)},350)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('pad').addEventListener(ev,()=>{clearTimeout(padT);clearInterval(padI)}));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||playing)return;const k={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(k&&(sel||selSt)){e.preventDefault();if(!e.repeat)pushUndo();nudge(k[0],k[1])}});
 
 /* fit to the screen height, full screen */
 function fitLayout(){
@@ -1180,6 +1233,21 @@ $('fsB').onclick=()=>{const d=document,e=d.documentElement;
   try{const pr=rq.call(e,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>toast(t('fsNo')))}catch(err){toast(t('fsNo'))}
   try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(err){}};
 
+window.__speechList=function(){const out={en:new Set(),fr:new Set()},save=lang;
+  for(const lg of ['en','fr']){lang=lg;const add=x=>{if(x)splitS(x).forEach(q=>out[lg].add(q))};
+    Object.keys(S).forEach(k=>{if(Array.isArray(S[k])&&typeof S[k][0]==='string'&&!/\{\d\}/.test(tx(S[k])))add(t(k))});
+    TOOLS.forEach(d=>add(tx(d[2])+'. '+tx(d[3])));
+    Object.keys(DEF).forEach(k=>{add(pname(k));if(DEF[k].ds)add(pname(k)+'. '+tx(DEF[k].ds))});
+    Object.values(LV).forEach(l=>{add(lvTitle(l)+'. '+tx(l.goal));add(t('win3',lvTitle(l)));(l.steps||[]).forEach(q=>add(tx(q[0])))});
+    TROPHIES.forEach(x=>add(t('trophyUnl')+' '+tx(x[2])));
+    const buds=new Set();LEVELS.forEach(l=>{if(l.budget)buds.add(l.budget[0])});
+    for(let n=1;n<=30;n++)buds.forEach(b=>add(t('winMore',n,b)));
+    add(t('fell1'));for(let n=2;n<=30;n++)add(t('fellN',n));
+    for(let n=0;n<70;n++)add(tx([`Only ${n}% is still standing. Build it wider and lower!`,`Seulement ${n} % est encore debout. Construis plus large et plus bas !`]));
+    add(t('placeHint','x'));
+  }
+  lang=save;return{en:[...out.en],fr:[...out.fr]}};
+
 /* language */
 function applyLang(){
   document.documentElement.lang=lang;
@@ -1192,7 +1260,7 @@ $('langB').onclick=()=>{lang=lang==='fr'?'en':'fr';store.lang=lang;saveStore();a
 if(window.speechSynthesis)try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 
 level='free';bg=store.bg||'day';if(store.states.free)des(store.states.free);
-applyLang();refreshRopeBtns();fitLayout();setTimeout(fitLayout,300);checkTrophies();requestAnimationFrame(loop);
+applyLang();refreshRopeBtns();fitLayout();try{if(sessionStorage.getItem('la.openProf')){sessionStorage.removeItem('la.openProf');setTimeout(openProf,300)}}catch(e){}setTimeout(fitLayout,300);checkTrophies();requestAnimationFrame(loop);
 }
 }
 </script>
